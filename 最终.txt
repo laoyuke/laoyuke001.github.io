@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>捞鱼客公司员工排班表（本地+Supabase双存储版）</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: sans-serif;
+        }
+        body {
+            padding: 15px;
+            background-color: #f5f7fa;
+            overflow-x: auto;
+        }
+        .container {
+            max-width: 1600px;
+            width: 100%;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px 15px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 22px;
+            color: #165dff;
+        }
+        h2 {
+            text-align: center;
+            margin: 25px 0 15px;
+            font-size: 18px;
+            border-bottom: 2px solid #165dff;
+            padding-bottom: 8px;
+        }
+        .header {
+            margin-bottom: 18px;
+        }
+        .month-select {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            width: 100%;
+        }
+        #monthPicker {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+        .legend {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .color-block {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+        }
+        .color-morning {
+            background-color: #4299e1;
+        }
+        .color-evening {
+            background-color: #9f7aea;
+        }
+        .color-rest {
+            background-color: #718096;
+        }
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        button {
+            flex: 1;
+            min-width: 110px;
+            padding: 11px 0;
+            border: none;
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        .primary-btn {
+            background-color: #165dff;
+        }
+        .save-btn {
+            background-color: #48bb78;
+        }
+        .cloud-btn {
+            background-color: #38b2ac;
+        }
+        .clear-btn {
+            background-color: #e53e3e;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            table-layout: fixed;
+        }
+        th, td {
+            padding: 10px 5px;
+            text-align: center;
+            border: 1px solid #dee2e6;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+        th {
+            background-color: #165dff;
+            color: white;
+            font-weight: 600;
+        }
+        th:first-child, td:first-child {
+            width: 50px;
+        }
+        th:nth-child(2), td:nth-child(2) {
+            width: 90px;
+        }
+        .date-th, .date-td {
+            width: 70px;
+        }
+        .report-th, .report-td {
+            width: 80px;
+        }
+        tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            outline: none;
+            text-align: center;
+            font-size: 15px;
+        }
+        select {
+            width: 100%;
+            padding: 12px 5px;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            outline: none;
+            text-align: center;
+            font-size: 15px;
+            color: white;
+            font-weight: 600;
+            appearance: none;
+            -webkit-appearance: none;
+        }
+        .status-morning {
+            background-color: #4299e1;
+        }
+        .status-evening {
+            background-color: #9f7aea;
+        }
+        .status-rest {
+            background-color: #718096;
+        }
+        .report-container {
+            display: block;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>捞鱼客公司员工排班表</h1>
+        <div class="header">
+            <div class="month-select">
+                <label for="monthPicker">选择排班月份：</label>
+                <input type="month" id="monthPicker">
+            </div>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="color-block color-morning"></div>
+                    <span>早班</span>
+                </div>
+                <div class="legend-item">
+                    <div class="color-block color-evening"></div>
+                    <span>晚班</span>
+                </div>
+                <div class="legend-item">
+                    <div class="color-block color-rest"></div>
+                    <span>休息（默认）</span>
+                </div>
+            </div>
+        </div>
+        <div class="btn-group">
+            <!-- 保留本地功能按钮，新增Supabase云端按钮 -->
+            <button class="primary-btn" onclick="addEmp()">新增员工</button>
+            <button class="primary-btn" onclick="resetTab()">重置表格</button>
+            <button class="save-btn" onclick="saveLocalData()">保存到本地</button>
+            <button class="primary-btn" onclick="loadLocalData()">读取本地数据</button>
+            <button class="cloud-btn" onclick="saveToSupabase()">保存到云端</button>
+            <button class="cloud-btn" onclick="loadFromSupabase()">读取云端数据</button>
+            <button class="clear-btn" onclick="clearLocalData()">清空本地数据</button>
+            <button class="clear-btn" onclick="clearSupabaseData()">清空云端数据</button>
+        </div>
+        <!-- 标准HTML表格结构 -->
+        <table id="monthlyAttendanceTable">
+            <thead>
+                <tr id="tableHeader">
+                    <<<th>序号</</</th>
+                    <<<th>员工姓名</</</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+            </tbody>
+        </table>
+        <div class="report-container" id="reportContainer">
+            <h2 id="reportTitle">捞鱼客公司月度考勤汇总报表</h2>
+            <table id="attendanceReportTable">
+                <thead>
+                    <tr>
+                        <<<th class="report-th">序号</</</th>
+                        <<<th class="report-th">员工姓名</</</th>
+                        <<<th class="report-th">早班天数</</</th>
+                        <<<th class="report-th">晚班天数</</</th>
+                        <<<th class="report-th">休息天数</</</th>
+                        <<<th class="report-th">当月总计</</th>
+                    </tr>
+                </thead>
+                <tbody id="reportTableBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 引入Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        // ======================== Supabase核心配置（必须替换为你的项目信息）========================
+        const SUPABASE_URL = 'https://rqxsbqcveslxkkrikanb.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJxeHNicWN2ZXNseGtrcmlrYW5iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM5OTcyMTEsImV4cCI6MjA3OTU3MzIxMX0.N1WOpIT0Y0ca-VYsdBv38Tr8rC_cCZEZsPg897hSkqk';
+        const SCHEDULE_TABLE = 'laoyuke_schedule';
+        // 初始化Supabase客户端，增加错误捕获
+        let supabase = null;
+        try {
+            supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        } catch (e) {
+            console.log('Supabase配置未完成，云端功能暂时不可用');
+        }
+        // ========================================================================================
+
+        // 全局核心变量
+        let currentYearMonth = '';
+        let daysInMonth = 30;
+        const STORAGE_KEY = 'laoyuke_local_schedule';
+        // 缓存DOM元素
+        let tableBody, tableHeader, reportTableBody, reportTitle, monthPicker;
+
+        // 页面初始化
+        window.onload = function() {
+            tableBody = document.getElementById('tableBody');
+            tableHeader = document.getElementById('tableHeader');
+            reportTableBody = document.getElementById('reportTableBody');
+            reportTitle = document.getElementById('reportTitle');
+            monthPicker = document.getElementById('monthPicker');
+
+            // 初始化当前月份
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            currentYearMonth = `${year}-${month}`;
+            monthPicker.value = currentYearMonth;
+            monthPicker.onchange = generateDateColumns;
+
+            // 生成日期列+默认员工
+            generateDateColumns();
+            addEmp();
+            updateMonthlyReport();
+        };
+
+        // 生成当月日期列
+        function generateDateColumns() {
+            const [year, month] = monthPicker.value.split('-').map(Number);
+            daysInMonth = new Date(year, month, 0).getDate();
+            reportTitle.textContent = `捞鱼客公司${year}年${month}月考勤汇总报表`;
+
+            // 清空旧日期列
+            const oldTh = tableHeader.querySelectorAll('th:nth-child(n+3)');
+            oldTh.forEach(th => th.remove());
+
+            // 新增日期列
+            for (let i = 1; i <= daysInMonth; i++) {
+                const th = document.createElement('th');
+                th.className = 'date-th';
+                th.textContent = `${month}月${i}日`;
+                tableHeader.appendChild(th);
+            }
+
+            // 更新员工行排班框
+            const rows = tableBody.querySelectorAll('tr');
+            rows.forEach(row => {
+                const oldTd = row.querySelectorAll('td:nth-child(n+3)');
+                oldTd.forEach(td => td.remove());
+                for (let i = 1; i <= daysInMonth; i++) {
+                    const td = document.createElement('td');
+                    td.className = 'date-td';
+                    td.innerHTML = `<select class="status-rest" onchange="updateSelectStyle(this);updateMonthlyReport()"><option value="morning">早班</option><option value="evening">晚班</option><option value="rest" selected>休息</option></select>`;
+                    row.appendChild(td);
+                }
+            });
+        }
+
+        // 同步下拉框样式
+        function updateSelectStyle(select) {
+            select.className = select.value === 'morning' ? 'status-morning' : (select.value === 'evening' ? 'status-evening' : 'status-rest');
+        }
+
+        // 新增员工
+        function addEmp() {
+            const rowCount = tableBody.rows.length + 1;
+            const newRow = document.createElement('tr');
+            newRow.innerHTML = `<td>${rowCount}</td><td><input type="text" placeholder="输入员工姓名" oninput="updateMonthlyReport()"></td>`;
+            for (let i = 1; i <= daysInMonth; i++) {
+                const td = document.createElement('td');
+                td.className = 'date-td';
+                td.innerHTML = `<select class="status-rest" onchange="updateSelectStyle(this);updateMonthlyReport()"><option value="morning">早班</option><option value="evening">晚班</option><option value="rest" selected>休息</option></select>`;
+                newRow.appendChild(td);
+            }
+            tableBody.appendChild(newRow);
+            updateMonthlyReport();
+        }
+
+        // 重置表格
+        function resetTab() {
+            tableBody.innerHTML = '';
+            addEmp();
+            updateMonthlyReport();
+        }
+
+        // 更新考勤报表
+        function updateMonthlyReport() {
+            const rows = tableBody.querySelectorAll('tr');
+            reportTableBody.innerHTML = '';
+
+            rows.forEach((row, index) => {
+                const nameInput = row.querySelector('input');
+                const name = nameInput.value.trim() || `员工${index + 1}`;
+                const selects = row.querySelectorAll('select');
+                let morning = 0, evening = 0, rest = 0;
+                selects.forEach(s => {
+                    s.value === 'morning' ? morning++ : s.value === 'evening' ? evening++ : rest++;
+                });
+                const total = morning + evening + rest;
+                reportTableBody.innerHTML += `<tr><td class="report-td">${index + 1}</td><td class="report-td">${name}</td><td class="report-td">${morning}</td><td class="report-td">${evening}</td><td class="report-td">${rest}</td><td class="report-td">${total}</td></tr>`;
+            });
+        }
+
+        // ======================== 本地存储功能 =======================
+        function saveLocalData() {
+            const rows = tableBody.querySelectorAll('tr');
+            const data = { yearMonth: currentYearMonth, days: daysInMonth, employees: [] };
+            rows.forEach((row, i) => {
+                const name = row.querySelector('input').value.trim() || `员工${i + 1}`;
+                const statusList = Array.from(row.querySelectorAll('select')).map(s => s.value);
+                data.employees.push({ index: i + 1, name, statusList });
+            });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            alert('本地保存成功！');
+        }
+
+        function loadLocalData() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (!saved) { alert('暂无本地保存数据！'); return; }
+            const data = JSON.parse(saved);
+            currentYearMonth = data.yearMonth;
+            daysInMonth = data.days;
+            monthPicker.value = currentYearMonth;
+            generateDateColumns();
+            tableBody.innerHTML = '';
+            data.employees.forEach(emp => {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td>${emp.index}</td><td><input type="text" value="${emp.name}" oninput="updateMonthlyReport()"></td>`;
+                emp.statusList.forEach(s => {
+                    const td = document.createElement('td');
+                    td.className = 'date-td';
+                    td.innerHTML = `<select class="${s === 'morning' ? 'status-morning' : (s === 'evening' ? 'status-evening' : 'status-rest')}" onchange="updateSelectStyle(this);updateMonthlyReport()"><option value="morning" ${s === 'morning' ? 'selected' : ''}>早班</option><option value="evening" ${s === 'evening' ? 'selected' : ''}>晚班</option><option value="rest" ${s === 'rest' ? 'selected' : ''}>休息</option></select>`;
+                    row.appendChild(td);
+                });
+                tableBody.appendChild(row);
+            });
+            updateMonthlyReport();
+            alert('本地数据读取成功！');
+        }
+
+        function clearLocalData() {
+            if (confirm('确定清空本地所有数据？')) {
+                localStorage.removeItem(STORAGE_KEY);
+                alert('本地数据已清空！');
+                resetTab();
+            }
+        }
+
+        // ======================== Supabase云端功能（带错误隔离） =======================
+        async function saveToSupabase() {
+            if (!supabase) { alert('Supabase未配置，云端功能不可用！'); return; }
+            try {
+                const rows = tableBody.querySelectorAll('tr');
+                const attendanceData = {
+                    year_month: currentYearMonth,
+                    days: daysInMonth,
+                    employees: []
+                };
+                rows.forEach((row, i) => {
+                    const name = row.querySelector('input').value.trim() || `员工${i + 1}`;
+                    const status_list = Array.from(row.querySelectorAll('select')).map(s => s.value);
+                    attendanceData.employees.push({ index: i + 1, name, status_list });
+                });
+
+                // 先删旧数据
+                await supabase.from(SCHEDULE_TABLE).delete().eq('year_month', currentYearMonth);
+                // 插入新数据
+                const { error } = await supabase.from(SCHEDULE_TABLE).insert([attendanceData]);
+                if (error) throw error;
+                alert('云端保存成功！');
+            } catch (e) {
+                alert('云端保存失败：' + e.message);
+            }
+        }
+
+        async function loadFromSupabase() {
+            if (!supabase) { alert('Supabase未配置，云端功能不可用！'); return; }
+            try {
+                const { data, error } = await supabase
+                    .from(SCHEDULE_TABLE)
+                    .select('*')
+                    .eq('year_month', currentYearMonth)
+                    .single();
+                if (error) throw error;
+                if (!data) { alert('云端暂无当前月份数据！'); return; }
+
+                currentYearMonth = data.year_month;
+                daysInMonth = data.days;
+                monthPicker.value = currentYearMonth;
+                generateDateColumns();
+                tableBody.innerHTML = '';
+
+                data.employees.forEach(emp => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `<td>${emp.index}</td><td><input type="text" value="${emp.name}" oninput="updateMonthlyReport()"></td>`;
+                    emp.status_list.forEach(s => {
+                        const td = document.createElement('td');
+                        td.className = 'date-td';
+                        td.innerHTML = `<select class="${s === 'morning' ? 'status-morning' : (s === 'evening' ? 'status-evening' : 'status-rest')}" onchange="updateSelectStyle(this);updateMonthlyReport()"><option value="morning" ${s === 'morning' ? 'selected' : ''}>早班</option><option value="evening" ${s === 'evening' ? 'selected' : ''}>晚班</option><option value="rest" ${s === 'rest' ? 'selected' : ''}>休息</option></select>`;
+                        row.appendChild(td);
+                    });
+                    tableBody.appendChild(row);
+                });
+                updateMonthlyReport();
+                alert('云端数据读取成功！');
+            } catch (e) {
+                alert('云端读取失败：' + e.message);
+            }
+        }
+
+        async function clearSupabaseData() {
+            if (!supabase) { alert('Supabase未配置，云端功能不可用！'); return; }
+            if (confirm('确定清空云端当前月份数据？')) {
+                try {
+                    const { error } = await supabase.from(SCHEDULE_TABLE).delete().eq('year_month', currentYearMonth);
+                    if (error) throw error;
+                    alert('云端当前月份数据已清空！');
+                    resetTab();
+                } catch (e) {
+                    alert('云端清空失败：' + e.message);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
